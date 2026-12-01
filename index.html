@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OP.GG 戰績查詢與匯出工具</title>
+    <style>
+        body { font-family: sans-serif; max-width: 600px; margin: 50px auto; padding: 20px; background: #f9f9f9; }
+        .card { background: white; padding: 25px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+        .box { display: flex; gap: 10px; margin-bottom: 20px; }
+        input, select, button { padding: 10px; font-size: 16px; border: 1px solid #ccc; border-radius: 4px; }
+        input { flex: 1; }
+        button { background: #007bff; color: white; border: none; cursor: pointer; }
+        button:hover { background: #0056b3; }
+        #result { border-top: 1px solid #eee; padding-top: 15px; margin-top: 15px; display: none; }
+        .btn-download { background-color: #28a745; margin-top: 15px; width: 100%; }
+        .btn-download:hover { background-color: #218838; }
+    </style>
+</head>
+<body>
+    <div class="card">
+        <h2>英雄聯盟戰績查詢與匯出</h2>
+        <div class="box">
+            <select id="region">
+                <option value="TW">TW (台服)</option>
+                <option value="KR">KR (韓服)</option>
+                <option value="NA">NA (美服)</option>
+                <option value="JP">JP (日服)</option>
+            </select>
+            <input type="text" id="summoner" placeholder="輸入 Riot ID (例: 玩家名稱#TW2)">
+            <button onclick="fetchStats()">查詢</button>
+        </div>
+
+        <div id="loading" style="display:none; color: #666;">正在從 OP.GG 抓取數據（首次喚醒伺服器約需 30 秒）...</div>
+
+        <div id="result">
+            <h3>查詢結果</h3>
+            <p><strong>玩家名稱：</strong><span id="res-name"></span></p>
+            <p><strong>等級：</strong><span id="res-level"></span></p>
+            <p><strong>單雙排牌位：</strong><span id="res-tier"></span></p>
+            <button class="btn-download" onclick="downloadCSV()">下載 CSV 戰績檔案</button>
+        </div>
+    </div>
+
+    <script>
+        let currentData = null;
+        // 【重要】請把下面這行引號內的網址，換成你在 Render 拿到的網址（結尾不要加斜線）
+        const API_BASE_URL = "https://opgg-ppfo.onrender.com"; 
+
+        async function fetchStats() {
+            const region = document.getElementById("region").value;
+            const summoner = document.getElementById("summoner").value.trim();
+            if (!summoner) return alert("請輸入玩家名稱！");
+
+            document.getElementById("loading").style.display = "block";
+            document.getElementById("result").style.display = "none";
+
+            try {
+                const response = await fetch(`${API_BASE_URL}/api/search?summoner=${encodeURIComponent(summoner)}®ion=${region}`);
+                const data = await response.json();
+
+                if (!response.ok) throw new Error(data.detail || "查詢失敗");
+
+                currentData = data;
+                document.getElementById("res-name").innerText = data.name;
+                document.getElementById("res-level").innerText = data.level;
+                document.getElementById("res-tier").innerText = data.tier_info;
+                document.getElementById("result").style.display = "block";
+            } catch (err) {
+                alert("錯誤：" + err.message);
+            } finally {
+                document.getElementById("loading").style.display = "none";
+            }
+        }
+
+        function downloadCSV() {
+            if (!currentData) return;
+            const csvContent = "\uFEFF" 
+                + "玩家名稱,等級,牌位資訊\n"
+                + `"${currentData.name}","${currentData.level}","${currentData.tier_info}"`;
+
+            const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = `${currentData.name}_戰績.csv`;
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+    </script>
+</body>
+</html>
